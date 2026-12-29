@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_all">All devices</string>
+    <string name="widget_all_description">Shows the total power, and every device with its name.</string>
+    <string name="widget_one">One device</string>
+    <string name="widget_one_description">Shows the device that you choose, with the watts, volts, and amps of its ports.</string>
+    <string name="widget_start">Open Ametsuyu Lab</string>
+</resources>

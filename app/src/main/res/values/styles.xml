@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The window before the first screen is ready. It has the color of the page, so nothing flashes. -->
+    <style name="App" parent="Window">
+        <item name="android:windowBackground">@color/page</item>
+        <item name="android:windowSplashScreenBackground">@color/page</item>
+    </style>
+
+    <style name="Window" parent="@android:style/Theme.Material.Light.NoActionBar" />
+</resources>

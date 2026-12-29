@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The icon in one color, for launchers that tint it: a flask with a drop inside, in the rain. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="108" android:viewportHeight="108">
+    <group android:scaleX="2.15" android:scaleY="2.15" android:translateX="28.2" android:translateY="29.4">
+        <path android:fillColor="#FF000000" android:fillType="evenOdd"
+            android:pathData="M8.25,2H15.75A0.75,0.75 0 0 1 15.75,3.5H14.5V5.8Q14.5,8.8 16.21,11.26L20.72,17.76A2.7,2.7 0 0 1 18.5,22H5.5A2.7,2.7 0 0 1 3.28,17.76L7.79,11.26Q9.5,8.8 9.5,5.8V3.5H8.25A0.75,0.75 0 0 1 8.25,2ZM9,14.3A3.5,3.5 0 1 0 15,14.3L12.51,10.16Q12,9.3 11.49,10.16Z" />
+    </group>
+    <path android:strokeColor="#FF000000" android:strokeLineCap="round" android:strokeWidth="3.6"
+        android:pathData="M35,35l-3.4,7.6M28,49l-3.4,7.6M76.5,31l-3.4,7.6M84,45l-3.4,7.6" />
+</vector>

@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="widget_page">#151E2E</color>
+    <color name="widget_sky">#3E5A8A</color>
+    <color name="widget_text">#F3F5FF</color>
+    <color name="widget_ripple">#1FFFFFFF</color>
+    <color name="icon_background">#151E2E</color>
+    <color name="page">@color/widget_page</color>
+</resources>

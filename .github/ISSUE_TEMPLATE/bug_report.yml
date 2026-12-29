@@ -1,0 +1,51 @@
+name: Bug report
+description: Something fails, or behaves in a way that you don't expect
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Everyone can read this issue. Leave out serial numbers, Bluetooth addresses, tokens, and passwords.
+  - type: dropdown
+    id: device
+    attributes:
+      label: Device model
+      options:
+        - Anker Prime Charger 160W (A2687)
+        - Anker Prime Power Bank 26K 300W (A110A)
+        - CUKTECH 10 GaN Charger Ultra (AD1204U)
+        - CUKTECH 10 Ultra 2-in-1 cable (C2C615U)
+        - Another device
+        - The problem has nothing to do with a device
+    validations:
+      required: true
+  - type: input
+    id: app-version
+    attributes:
+      label: App version
+      description: In the app, open Settings, and look under About.
+      placeholder: 1.0.0
+    validations:
+      required: true
+  - type: input
+    id: android-version
+    attributes:
+      label: Android version and phone
+      placeholder: Android 16, Pixel 9
+    validations:
+      required: true
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: Say what you did, what you expected, and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Connection log
+      description: >-
+        To copy the log, open Settings > Connection log, and then tap Copy.
+        The log contains the serial numbers of Anker devices and the names of your devices.
+        Before you paste it here, replace them, and keep only the lines that show the problem.
+      render: text

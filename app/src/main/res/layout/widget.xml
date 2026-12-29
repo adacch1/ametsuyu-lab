@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Every widget in every size. WidgetPainter draws a picture for each theme, and the launcher shows the one for its theme. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@android:id/background"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_ground"
+    android:backgroundTint="@color/widget_page"
+    android:clipToOutline="true"
+    android:foreground="?android:attr/selectableItemBackground"
+    android:layoutDirection="ltr">
+
+    <!-- A launcher that reports a wrong size stretches the picture a little. -->
+    <ImageView
+        android:id="@+id/picture"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:importantForAccessibility="no"
+        android:scaleType="fitXY" />
+
+    <FrameLayout
+        android:id="@+id/touches"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent" />
+
+    <!-- The launcher shows this text until the app draws the widget for the first time. -->
+    <TextView
+        android:id="@+id/start"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:layout_gravity="center"
+        android:text="@string/widget_start"
+        android:textColor="@color/widget_text"
+        android:textSize="14sp" />
+</FrameLayout>

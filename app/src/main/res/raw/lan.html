@@ -1,0 +1,54 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Ametsuyu Lab</title>
+<style>
+  :root { color-scheme: light dark; --bg: #edf3ff; --box: #fcfdff; --ink: #15182d; --quiet: #48536b; --accent: #3d56bd; }
+  @media (prefers-color-scheme: dark) { :root { --bg: #151e2e; --box: #202d42; --ink: #f3f5ff; --quiet: #becbe1; --accent: #a9cdfb; } }
+  body { margin: 0 auto; max-width: 44rem; padding: 1.5rem 1rem; background: var(--bg); color: var(--ink); font: 1rem/1.5 system-ui, sans-serif; }
+  h1 { margin: 0; color: var(--accent); font-size: 3.5rem; font-weight: 600; line-height: 1.1; }
+  p { margin: 0 0 1.5rem; color: var(--quiet); }
+  section { margin-bottom: 1rem; border-radius: 1.25rem; overflow: hidden; }
+  section > div { display: grid; grid-template-columns: 4.5rem 1fr auto; gap: 1rem; margin-bottom: 2px; padding: .75rem 1rem; background: var(--box); font-variant-numeric: tabular-nums; }
+  section > .head { grid-template-columns: 1fr auto; font-weight: 600; }
+  .quiet { color: var(--quiet); }
+</style>
+<h1 id="total">–</h1>
+<p id="state">Connecting</p>
+<main id="devices"></main>
+<script>
+  // Names come from Bluetooth advertisements, so they go into the page as plain text only.
+  const add = (parent, tag, text, name) => {
+    const node = parent.appendChild(document.createElement(tag));
+    if (text != null) node.textContent = text;
+    if (name) node.className = name;
+    return node;
+  };
+  async function load() {
+    try {
+      const data = await (await fetch('/data')).json();
+      document.getElementById('total').textContent = data.total;
+      document.getElementById('state').textContent = 'Total output, updated every 2 seconds';
+      const main = document.getElementById('devices');
+      main.replaceChildren();
+      for (const device of data.devices) {
+        const box = add(main, 'section');
+        const head = add(box, 'div', null, 'head');
+        add(head, 'span', device.name + (device.battery == null ? '' : ', ' + device.battery + ' %'));
+        add(head, 'span', device.live ? device.watts : 'Not connected');
+        for (const port of device.ports) {
+          const row = add(box, 'div');
+          add(row, 'span', port.name);
+          add(row, 'span', port.volts + ', ' + port.amps, 'quiet');
+          add(row, 'span', port.off ? 'Off' : port.watts);
+        }
+      }
+    } catch (error) {
+      document.getElementById('state').textContent = 'The phone does not answer. Ametsuyu Lab may be closed.';
+    }
+    setTimeout(load, 2000);
+  }
+  load();
+</script>
+</html>

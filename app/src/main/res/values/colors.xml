@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- The colors of Ametsuyu, as in the app. The launcher needs them before WidgetPainter draws a widget. -->
+    <color name="widget_page">#EDF3FF</color>
+    <color name="widget_sky">#B4CDFF</color>
+    <color name="widget_text">#15182D</color>
+    <color name="widget_ripple">#1F000000</color>
+    <color name="icon_background">#EDF3FF</color>
+    <color name="page">@color/widget_page</color>
+</resources>
