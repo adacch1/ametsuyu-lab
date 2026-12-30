@@ -325,7 +325,8 @@ The protocol code follows the work of these projects:
 
 - [ankered](https://github.com/djui/ankered), [SolixBLE](https://github.com/flip-dots/SolixBLE), [Charker](https://github.com/qzz0518/Charker), and [anker-solix-api](https://github.com/thomluther/anker-solix-api) for the Anker devices.
 - [esphome-cuktech-ble](https://github.com/tsunglung/esphome-cuktech-ble) for the CUKTECH cable.
-- [cuktech-app](https://github.com/akhilnarang/cuktech-app) for the CUKTECH charger, the Xiaomi sign-in, and the firmware installer. The folder `app/src/main/java/dev/akhilnarang/cuktech` is an unmodified part of this project.
+- [cuktech-app](https://github.com/akhilnarang/cuktech-app) for the CUKTECH charger, the Xiaomi sign-in, and the firmware installer. 
+
 
 The icons are [Material Symbols](https://github.com/google/material-design-icons), and the font is a smaller version of [Google Sans Flex](https://fonts.google.com/specimen/Google+Sans+Flex).
 The drawings of the products belong to this project.
