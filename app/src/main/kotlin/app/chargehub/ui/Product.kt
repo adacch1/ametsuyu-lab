@@ -50,11 +50,11 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.scale
-import app.chargehub.BuildConfig
 import app.chargehub.DeviceUi
 import app.chargehub.Link
 import app.chargehub.Model
 import app.chargehub.R
+import app.chargehub.photo
 import java.util.concurrent.ConcurrentHashMap
 import kotlin.math.PI
 import kotlin.math.pow
@@ -64,11 +64,11 @@ import kotlin.math.sin
 enum class Exit { RIGHT, TOP, BOTTOM }
 
 /**
- * A picture of a product: its photo, or a drawing that shows it from the front. The size of a [plug] and the center of each
- * socket are in the units of the [picture].
+ * A picture of a product: a [drawing] that shows it from the front, or its [photo] in the storage of the app. The size of a [plug]
+ * and the center of each socket are in the units of the picture.
  */
 class Art(
-    @DrawableRes val picture: Int,
+    @DrawableRes val drawing: Int,
     val width: Float,
     val height: Float,
     val exit: Exit,
@@ -79,7 +79,11 @@ class Art(
     val bleed: Float = 0f,
     /** Puts the flat screen of the drawing on the screen in a photo. */
     val screen: Matrix? = null,
+    val photo: String? = null,
 ) {
+    constructor(photo: String, width: Float, height: Float, exit: Exit, plug: Size, vararg sockets: Pair<String, Offset>, tilt: Float = 0f, bleed: Float = 0f, screen: Matrix? = null) :
+        this(0, width, height, exit, plug, *sockets, tilt = tilt, bleed = bleed, screen = screen, photo = photo)
+
     val sockets = sockets.toMap()
 }
 
@@ -94,23 +98,23 @@ private val DRAWINGS = mapOf(
     Model.CUK_CABLE to Art(R.drawable.product_cable, 300f, 640f, Exit.BOTTOM, Size.Zero),
 )
 
-/** Empty in a build without the photos. */
-private val PHOTOS = if (!BuildConfig.PHOTOS) emptyMap() else mapOf(
+/** The names of the photos in the storage of the app stand for their pictures. */
+private val PHOTOS = mapOf(
     Model.CHARGER_160 to Art(
-        R.drawable.photo_charger, 521f, 640f, Exit.RIGHT, Size(68f, 27f), "C1" to Offset(415f, 298f), "C2" to Offset(409f, 400f), "C3" to Offset(403f, 496f),
+        "charger", 521f, 640f, Exit.RIGHT, Size(68f, 27f), "C1" to Offset(415f, 298f), "C2" to Offset(409f, 400f), "C3" to Offset(403f, 496f),
         tilt = -20f, bleed = 0.2f, screen = Matrix().apply { setValues(floatArrayOf(0.553f, 0.51f, 187.7f, -0.101f, 0.17f, 34.7f, 0f, 0f, 1f)); preTranslate(-160f, -137f) },
     ),
     // The print on the power bank says that C1 is the front socket, and C2 the one behind it.
     Model.BANK_26K to Art(
-        R.drawable.photo_bank, 271f, 640f, Exit.TOP, Size(24f, 34f), "C1" to Offset(100f, 43f), "C2" to Offset(120f, 26f), "A" to Offset(164f, 46f),
+        "bank", 271f, 640f, Exit.TOP, Size(24f, 34f), "C1" to Offset(100f, 43f), "C2" to Offset(120f, 26f), "A" to Offset(164f, 46f),
         screen = onto(20f, 88f, 260f, 620f, 18f, 86f, 202f, 130f, 202f, 632f, 18f, 583f),
     ),
     Model.CUK_BRICK to Art(
-        R.drawable.photo_brick, 436f, 608f, Exit.BOTTOM, Size(30f, 36f), "C1" to Offset(291f, 505f), "C2" to Offset(254f, 521f), "C3" to Offset(215f, 540f), "A" to Offset(172f, 557f),
+        "brick", 436f, 608f, Exit.BOTTOM, Size(30f, 36f), "C1" to Offset(291f, 505f), "C2" to Offset(254f, 521f), "C3" to Offset(215f, 540f), "A" to Offset(172f, 557f),
         bleed = 0.2f, screen = onto(34f, 40f, 296f, 350f, 304f, 44f, 424f, 74.6f, 424f, 302f, 304f, 271.4f),
     ),
     Model.CUK_CABLE to Art(
-        R.drawable.photo_cable, 510f, 592f, Exit.BOTTOM, Size.Zero,
+        "cable", 510f, 592f, Exit.BOTTOM, Size.Zero,
         screen = onto(0f, 0f, 174f, 300f, 255.3f, 265.8f, 310.3f, 283.5f, 267.5f, 373.8f, 212.5f, 356.2f),
     ),
 )
@@ -122,7 +126,7 @@ val SPLITTER = Art(R.drawable.product_splitter, 200f, 420f, Exit.BOTTOM, Size.Ze
 fun Model.art(photo: Boolean): Art = PHOTOS[this].takeIf { photo } ?: DRAWINGS.getValue(this)
 
 /** Whether the owner wants photos of the products, and not drawings. */
-val LocalPhotos = staticCompositionLocalOf { BuildConfig.PHOTOS }
+val LocalPhotos = staticCompositionLocalOf { false }
 
 /** The product of a device. Without a connection, it loses its color. A device that the app does not know shows an icon. */
 @Composable
@@ -174,9 +178,9 @@ class ProductArt(private val context: Context) {
                 postConcat(ColorMatrix().apply { setScale(0.47f, 0.47f, 0.47f, 1f); for ((i, part) in listOf(Color.red(fog), Color.green(fog), Color.blue(fog)).withIndex()) array[i * 5 + 4] = 0.53f * part })
             })
         }) else save()
-        val photo = art in PHOTOS.values
-        if (photo) drawBitmap(shot(art.picture, 31 - Integer.numberOfLeadingZeros((1 / scale).toInt().coerceIn(1, 64))), null, RectF(0f, 0f, art.width, art.height), Paint(Paint.FILTER_BITMAP_FLAG))
-        else context.getDrawable(art.picture)!!.run {
+        val photo = art.photo != null
+        if (art.photo != null) drawBitmap(shot(art.photo, 31 - Integer.numberOfLeadingZeros((1 / scale).toInt().coerceIn(1, 64))), null, RectF(0f, 0f, art.width, art.height), Paint(Paint.FILTER_BITMAP_FLAG))
+        else context.getDrawable(art.drawing)!!.run {
             setBounds(0, 0, art.width.toInt(), art.height.toInt())
             draw(canvas)
         }
@@ -211,8 +215,8 @@ class ProductArt(private val context: Context) {
     }
 
     /** The photo after it got half its size [steps] times. */
-    private fun shot(@DrawableRes photo: Int, steps: Int): Bitmap = shots.getOrPut(photo to steps) {
-        if (steps == 0) BitmapFactory.decodeResource(context.resources, photo) else shot(photo, steps - 1).let { it.scale(it.width / 2, it.height / 2) }
+    private fun shot(photo: String, steps: Int): Bitmap = shots.getOrPut(photo to steps) {
+        if (steps == 0) BitmapFactory.decodeFile(context.photo(photo).path) else shot(photo, steps - 1).let { it.scale(it.width / 2, it.height / 2) }
     }
 
     private fun pen(color: Int) = Paint(Paint.ANTI_ALIAS_FLAG).apply { this.color = color }
@@ -305,7 +309,7 @@ class ProductArt(private val context: Context) {
 
     private companion object {
         /** Photos in each size and fonts in each weight are expensive to make, so all pictures of the app share them. */
-        val shots = ConcurrentHashMap<Pair<Int, Int>, Bitmap>()
+        val shots = ConcurrentHashMap<Pair<String, Int>, Bitmap>()
         val faces = ConcurrentHashMap<String, Typeface>()
 
         const val WHITE = -1

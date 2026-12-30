@@ -38,6 +38,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.preferredFrameRate
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.LineBreak
 import androidx.compose.ui.unit.dp
 import androidx.graphics.shapes.CornerRounding
@@ -122,7 +123,10 @@ fun Flask(level: Float, glows: Boolean, modifier: Modifier = Modifier, runs: Boo
 @Composable
 fun FlaskHeader(text: String, level: Float, glows: Boolean = false, runs: Boolean = false) =
     Row(Modifier.fillMaxWidth().padding(start = 20.dp, end = 28.dp, bottom = LAP), Arrangement.spacedBy(16.dp), Alignment.Bottom) {
-        Text(text, Modifier.weight(1f).padding(bottom = 32.dp), Glow.ink, style = MaterialTheme.typography.displaySmall.copy(lineBreak = LineBreak.Heading))
+        val style = MaterialTheme.typography.displaySmall.copy(lineBreak = LineBreak.Heading)
+        // The longest word would break in its middle on a narrow phone, and in large text.
+        val word = rememberTextMeasurer().run { text.split(' ').maxOf { measure(it, style, softWrap = false).size.width } }
+        Text(text, Modifier.weight(1f).padding(bottom = 32.dp), Glow.ink, autoSize = Fitting(style.fontSize, word), style = style)
         Flask(level, glows, Modifier.size(112.dp, 132.dp), runs)
     }
 

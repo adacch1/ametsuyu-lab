@@ -48,6 +48,9 @@ private val READY = bytes(0, 0, 1, 1)
 private val DONE = bytes(0, 0, 1, 0)
 private val ACK = bytes(0, 0, 3, 0)
 
+/** The device has another token. Xiaomi Home makes a new one each time it pairs the device. */
+class WrongToken : IOException("The token does not match this device")
+
 /**
  * A Xiaomi BLE session: the standard login with the 12-byte device token, then encrypted
  * property messages.
@@ -88,7 +91,7 @@ class MiSession(private val link: MiLink, private val token: ByteArray, private 
         deviceIv = derived.copyOfRange(32, 36)
         appIv = derived.copyOfRange(36, 40)
         if (!MessageDigest.isEqual(hmacSha256(deviceKey, deviceRandom + appRandom), deviceProof)) {
-            throw IOException("The token does not match this device")
+            throw WrongToken()
         }
         sendParcel(0x0A, hmacSha256(appKey, appRandom + deviceRandom), needDone = false)
 

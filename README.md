@@ -99,8 +99,38 @@ Every release has the same signing key. The certificate names `CN=Ametsuyu Lab`,
 
 To see the certificate of an APK, use `apksigner verify --print-certs Ametsuyu-Lab.apk` from the Android SDK.
 
-To update, install a newer APK over the app. Your devices, your settings, and your history stay.
-The app doesn't look for updates. To hear about each release, select **Watch** > **Custom** > **Releases** in this repository.
+## Update the app
+
+While the app is open, it asks GitHub once a day for a new version. If there is one, the picture of Ametsuyu on the **Devices** tab wears an orange lantern.
+
+<p align="center">
+  <picture><source media="(prefers-color-scheme: dark)" srcset="media/screenshots/update-dark.webp"><img src="media/screenshots/update-light.webp" width="30%" alt="Settings page: the version of the app on top, and a tile with the buttons What's new and Update"></picture>
+</p>
+
+1. Tap the picture of Ametsuyu to open **Settings**.
+2. To see what changed, tap **What's new**.
+3. Tap **Update**. On mobile data, the app asks you before the download.
+4. The first time, Android asks you to allow installations from Ametsuyu Lab. Allow them, and then confirm the update.
+   Android can't ask while you use another app. If you left Ametsuyu Lab during the download, open it again.
+
+The app closes for a moment. Your devices, your settings, and your history stay.
+
+Before the installation, the app checks the checksum, the package name, the version, and the signing key of the file.
+The update waits while a firmware update, a recording, or the transfer of a picture runs.
+
+To look for an update at any time, tap **Check for updates** in the settings.
+To turn the daily check off, open **Settings**, and turn off **Look for updates**.
+
+Version 1.0.0 doesn't look for updates. To update it, install the APK of a later version over the app.
+
+### If Android blocks an update
+
+Google wants to know the developer of every Android app, also of apps from outside Google Play.
+From 2027 on, Android blocks the installation and the update of an app whose developer isn't registered with Google.
+This app isn't registered. If your phone blocks an update for this reason, you have two options:
+
+- On the phone, turn on what Google calls the *advanced flow*. The setup takes one day, and Google explains its steps in [How does the advanced flow work for users?](https://developer.android.com/developer-verification/guides/faq).
+- On a computer with the Android SDK, install the APK over the app with `adb install -r Ametsuyu-Lab.apk`.
 
 ## Add a device
 
@@ -120,7 +150,8 @@ On its first start, the app asks for access to nearby devices. It needs this acc
 2. In Ametsuyu Lab, tap **Add device**.
 3. When the device appears, tap **Get the token**.
 4. Sign in with the Xiaomi account that the device is paired with. Xiaomi can ask for the text in a picture, for a code, or for a check in your browser.
-5. Tap your device in the list.
+
+The app then connects to your device. It also keeps the tokens of your other supported devices, so they need no sign-in.
 
 ### Why the app needs your Xiaomi account
 
@@ -129,11 +160,11 @@ Xiaomi Home creates the token when you pair the device, and Xiaomi stores it in 
 To read the token, Ametsuyu Lab signs in to your account once:
 
 - The app sends your sign-in only to the servers of Xiaomi, over HTTPS. It doesn't store your password or the session.
-- The app encrypts the token, and stores it on your phone.
+- The app encrypts the tokens of your supported devices, and stores them on your phone.
 - Xiaomi doesn't document this kind of sign-in, so it can stop working.
 
 If you already know the token, you don't need the sign-in. Tap **Enter the token by hand**, and enter its 24 characters.
-If the device refuses the token later, open the page of the device, and then tap **More** > **Change the token**.
+A device gets another token each time you pair it in Xiaomi Home. If you did that, open the page of the device, and then tap **Get the token**.
 
 ### Go back to the app of the vendor
 
@@ -163,7 +194,7 @@ To see the exact volts and amps, or to set a timer, tap the tile.
 ### Open the settings
 
 To open **Settings**, tap the picture of Ametsuyu on the **Devices** tab.
-There, you choose the theme, the alerts, and the price of your energy.
+There, you update the app, and choose the theme, the alerts, and the price of your energy.
 
 ### Rename a device
 
@@ -185,7 +216,12 @@ The automation, the alerts, and the history need a running app, so Ametsuyu Lab 
 To turn this off, open **Settings**, and turn off **Stay connected in the background**.
 The widgets then show **Not connected** while the app is closed.
 
-Some phones close background apps to save power. On such a phone, open the Android settings of Ametsuyu Lab, allow it to start automatically, and allow unrestricted battery use.
+Some phones close background apps to save power or memory. If that happens, the **Devices** tab shows how long the automation and the alerts paused.
+To prevent it, do the following:
+
+1. Open **Settings**, tap **Battery use**, and allow the app to run in the background.
+2. If your phone has a switch for automatic start, turn it on for Ametsuyu Lab. To open the page of the app in the Android settings, tap **Battery use** again.
+
 After the phone closes the app, a widget can keep its last numbers for about 11 minutes.
 
 ## Before you change a device
@@ -213,8 +249,9 @@ Your devices, your history, and your settings stay on your phone. The developer 
 
 - **Nearby devices.** The app finds your chargers and talks to them. It doesn't use Bluetooth to find your location.
 - **Notifications.** The app shows the live power, and warns you when a charge ends or a device gets hot. This permission is optional.
-- **Internet.** The app contacts Xiaomi only after you sign in or check for firmware. If you turn the network page on, the app serves it in your local network.
-- **Work in the background.** The app keeps the connection to your devices, and starts again after a restart of the phone.
+- **Internet.** The app asks GitHub once a day for a new version, unless you turn this off. It contacts Xiaomi only after you sign in or check for firmware. If you turn the network page on, the app serves it in your local network.
+- **Work in the background.** The app keeps the connection to your devices, and starts again after a restart of the phone. It can ask you whether it can run without limits.
+- **Install apps.** The app installs its own updates, and nothing else.
 
 The [privacy policy](PRIVACY.md) lists everything that the app stores and sends.
 
@@ -260,6 +297,7 @@ The build needs JDK 17 and an Android SDK with the packages `platforms;android-3
 Gradle writes the APK to `app/build/outputs/apk/release/app-release.apk`, and signs it with the debug key of your computer.
 Android accepts an update only if it has the same key as the installed app.
 Before you install your own build, uninstall the released version. This deletes its data.
+For the same reason, your own build can find a release on GitHub, but it can't install it.
 
 To debug the app, use `:app:assembleDebug`. A debug build is much slower, so don't judge the animations by it.
 
@@ -273,7 +311,7 @@ If you have photos that you're allowed to use, `app/build.gradle.kts` explains h
 ```
 
 The tests check the frame formats and the ciphers against recorded frames and published test vectors.
-They also check the automation, the energy math, the network page, and the layout of the widgets.
+They also check the automation, the energy math, the updates, the network page, and the layout of the widgets.
 
 ## Run the app without a device
 
@@ -293,8 +331,9 @@ The package `app.chargehub` has the first name of the app, Charge Hub. The follo
 | `Model.kt` | The device state that every screen shows |
 | `anker/`, `miot/`, `ble/` | The protocols |
 | `Automation.kt`, `Tools.kt`, `History.kt` | The rules, the measurements, and the energy history |
-| `Saved.kt` | The saved devices and their names |
+| `Saved.kt`, `Settings.kt` | The saved devices and their names, and the settings |
 | `HubService.kt`, `LanView.kt` | The work outside the app window |
+| `Release.kt`, `Updates.kt` | The updates from GitHub |
 | `HubWidget.kt`, `WidgetSetup.kt` | The widgets: their updates, and the choice of a device |
 | `WidgetViews.kt`, `WidgetPainter.kt` | The layout of each widget and of the notification, and the drawing of their parts |
 | `ui/Theme.kt`, `ui/Tiles.kt`, `ui/Common.kt` | The look: the colors, the numbers, the tiles, and the parts that all screens share |
@@ -304,20 +343,12 @@ The package `app.chargehub` has the first name of the app, Charge Hub. The follo
 To support another model, add it to `Model`, write a decoder and a command table, and add its advertising code to `Hub.kt`.
 The page of a device builds itself from the list of controls that a session reports.
 
-## Roadmap for version 1.1
+## Roadmap
 
-These are ideas for the next version, and not promises.
+These are ideas, and not promises.
 
-- **Updates in the app (OTA).** Find a release on GitHub, check its checksum and its signing key, and install it after you confirm. You can turn the daily check off.
-- **An About tab.** Find the version, the news, the update button, and the licenses in one place. The tab also lists the supported devices, and helps you report a problem.
-- **Improving overall experience.**
-  - Use less memory, so phones close the app less often.
-  - Explain automatic start and battery use on the first start.
-  - After a stop, say how long the automation paused.
-  - Add a CUKTECH device in fewer steps.
-  - Fix the **Automation** tab on a phone that lies on its side, where labels cover the times.
-  - Test each function on real devices.
-  - Show the watts in the status bar on Android 16 and later.
+- Test each function on real devices.
+- Show the watts in the status bar on Android 16 and later.
 
 ## Credits
 

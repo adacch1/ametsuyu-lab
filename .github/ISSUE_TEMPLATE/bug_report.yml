@@ -22,8 +22,8 @@ body:
     id: app-version
     attributes:
       label: App version
-      description: In the app, open Settings, and look under About.
-      placeholder: 1.0.0
+      description: In the app, open Settings. The version is at the top.
+      placeholder: 1.1.0
     validations:
       required: true
   - type: input

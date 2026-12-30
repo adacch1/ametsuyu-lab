@@ -1,5 +1,6 @@
 package app.chargehub
 
+import android.app.NotificationManager
 import android.content.Intent
 import android.graphics.Color
 import android.os.Bundle
@@ -66,9 +67,19 @@ class MainActivity : HubActivity() {
         if (savedInstanceState == null) asked = intent.identifier
     }
 
+    override fun onStart() {
+        super.onStart()
+        // The news say it better.
+        getSystemService(NotificationManager::class.java).cancel(UPDATED)
+        if (hub.settings.value.updates) hub.updates.daily()
+        hub.updates.ask()
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         asked = intent.identifier
+        // A tap on a notification brings the app in front of an open question.
+        hub.updates.ask()
     }
 
     @Composable

@@ -1,6 +1,7 @@
 package app.chargehub
 
 import android.annotation.SuppressLint
+import android.app.ActivityManager
 import android.app.Application
 import android.bluetooth.BluetoothAdapter
 import android.bluetooth.BluetoothManager
@@ -23,6 +24,7 @@ import app.chargehub.miot.MiChar
 import app.chargehub.miot.MiLink
 import app.chargehub.miot.MiMessage
 import app.chargehub.miot.MiSession
+import app.chargehub.miot.WrongToken
 import app.chargehub.miot.brickView
 import app.chargehub.miot.cableView
 import dev.akhilnarang.cuktech.bind.Fe95
@@ -30,8 +32,11 @@ import dev.akhilnarang.cuktech.firmware.FirmwareInstaller
 import dev.akhilnarang.cuktech.firmware.FirmwarePackage
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.DelicateCoroutinesApi
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.cancelAndJoin
@@ -53,6 +58,7 @@ import java.io.IOException
 import java.security.SecureRandom
 import java.text.SimpleDateFormat
 import java.time.LocalDateTime
+import java.time.ZonedDateTime
 import java.util.Date
 import java.util.Locale
 import java.util.UUID
@@ -65,6 +71,11 @@ class ChargeHubApp : Application() {
 
     /** The hub if something uses it already. The widget must not start connections on its own. */
     val hubOrNull get() = if (created.isInitialized()) hub else null
+
+    override fun onCreate() {
+        super.onCreate()
+        keepPhotos()
+    }
 }
 
 val Context.hub get() = (applicationContext as ChargeHubApp).hub
@@ -147,13 +158,20 @@ class Hub(private val context: Context) {
     /** The progress of a picture transfer by address. */
     val pictures = MutableStateFlow<Map<String, Float>>(emptyMap())
 
+    /** The longest time without the app that the owner has not seen yet. */
+    val missed = MutableStateFlow(prefs.getString("missed", null)?.split(' ')?.let { (from, to) -> Pause(from.toLong(), to.toLong()) })
+
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Default)
+    val updates = Updates(context, scope, ::log) { unfinished(flash.value, recording.value, pictures.value) }
     val xiaomi = XiaomiAccount(scope, ::log)
     private val automation = Automation(prefs.getStringSet("stopped", emptySet())!!, prefs.getBoolean("night", false))
     private val adapter: BluetoothAdapter?
         get() = context.getSystemService(BluetoothManager::class.java)?.adapter
     private val jobs = ConcurrentHashMap<String, Job>()
     private val sessions = ConcurrentHashMap<String, DeviceSession>()
+
+    /** The devices that did not accept their token at the last try. */
+    private val refused: MutableSet<String> = ConcurrentHashMap.newKeySet()
 
     /** The end of each running port timer. The app turns the port off itself when the device has no timer. */
     private class Countdown(val end: Long, val byDevice: Boolean)
@@ -200,6 +218,24 @@ class Hub(private val context: Context) {
                 delay(2_000)
             }
         }
+    }
+
+    /** Notes that the service runs, or that the owner stopped it. After a start, it looks for the time that the owner missed. */
+    fun serviceRuns(runs: Boolean) {
+        val now = System.currentTimeMillis()
+        val since = prefs.getLong("running", 0)
+        prefs.edit().putLong("running", if (runs) now else 0).apply()
+        if (!runs) return
+        val ends = context.getSystemService(ActivityManager::class.java).getHistoricalProcessExitReasons(null, 0, 0)
+        val pause = pauseOf(ends.map { it.timestamp to it.reason }, since, now) ?: return
+        log("Android ended the app. It paused ${pause.text(ZonedDateTime.now())}.")
+        // The start page has room for one pause, and the longest one matters most.
+        if (pause.length > (missed.value?.length ?: 0)) setMissed(pause)
+    }
+
+    fun setMissed(pause: Pause?) {
+        missed.value = pause
+        prefs.edit().putString("missed", pause?.run { "$from $to" }).apply()
     }
 
     fun log(line: String) {
@@ -296,8 +332,16 @@ class Hub(private val context: Context) {
         return prefs.getString("sealed:$address", null)?.let(Vault::open)
     }
 
-    private fun saveToken(address: String, token: String) =
+    private fun saveToken(address: String, token: String) {
+        refused.remove(address)
         prefs.edit().putString("sealed:$address", Vault.seal(token.lowercase())).remove("token:$address").apply()
+    }
+
+    /** Keeps the tokens of an account, so the next device from it needs no sign-in. A saved device that waits for its token connects again. */
+    fun keepTokens(account: List<AccountDevice>) = account.forEach { known ->
+        saveToken(known.found.address, known.token)
+        if (devices.value.any { it.address == known.found.address && it.link == Link.NEEDS_TOKEN }) reconnect(known.found.address)
+    }
 
     /** Saves the device and connects to it. [token] is the Xiaomi device token as hexadecimal text. */
     fun add(device: Found, token: String?) {
@@ -322,7 +366,7 @@ class Hub(private val context: Context) {
             if (set(address, "charge", 1, quiet = true)) synchronized(automation) { automation.stopped.remove(bank).also { saveStopped() } }
             else messages.emit("${nameOf(address)} does not charge, because its limit stopped it. To start its charge, add it again.")
         }
-        jobs.remove(address)?.cancel()
+        jobs[address]?.cancel()
         val others = prefs.getStringSet("devices", emptySet())!!.filterNot { it.startsWith(address) }
         prefs.edit().putStringSet("devices", others.toSet())
             .remove("token:$address").remove("sealed:$address").remove("nick:$address").remove("written:$address").apply()
@@ -352,9 +396,10 @@ class Hub(private val context: Context) {
 
     /** Ends the connection, and returns after the link is closed. */
     private suspend fun release(address: String, message: String) {
-        // A reading that is still on its way must not bring the device back to life.
-        jobs.remove(address)?.cancelAndJoin()
-        update(address) { it.offline(Link.WAITING, message) }
+        // A reading that is still on its way must not bring the device back to life. The job stays in the list, so the next one waits for it, too.
+        val job = jobs[address]
+        job?.cancelAndJoin()
+        if (jobs[address] === job) update(address) { it.offline(Link.WAITING, message) }
     }
 
     private var asleep = false
@@ -377,6 +422,7 @@ class Hub(private val context: Context) {
     fun candidate(address: String): Found? = found.value.find { it.address == address }
         ?: prefs.saved().find { it.address == address }?.let { Found(it.address, it.name, it.kind, it.model, it.address, 0) }
 
+    @OptIn(DelicateCoroutinesApi::class)
     private fun start(device: Saved) {
         val address = device.address
         if (flashing == address) return
@@ -386,15 +432,16 @@ class Hub(private val context: Context) {
             if (old != null) list.map { if (it === old) old.offline(Link.WAITING, null).copy(name = name) else it }
             else (list + DeviceUi(address, name, device.kind, device.model)).sortedBy { it.address }
         }
-        val old = jobs.remove(address)
+        val old = jobs[address]
         old?.cancel()
         if (device.kind == Kind.XIAOMI && savedToken(address) == null) return link(address, Link.NEEDS_TOKEN)
-        jobs[address] = scope.launch {
+        // Each of these jobs starts, and ends after the one before it. So the last one waits for all of them, however fast they follow.
+        jobs[address] = scope.launch(start = CoroutineStart.ATOMIC) {
             // The device accepts one connection, so the old one has to end first.
-            old?.join()
+            withContext(NonCancellable) { old?.join() }
             var wait = RETRY_MS
             var lost = false
-            while (isActive) {
+            while (isActive && flashing != address) {
                 try {
                     if (adapter?.isEnabled != true) throw IOException(BLUETOOTH_OFF)
                     when {
@@ -416,6 +463,9 @@ class Hub(private val context: Context) {
                     lost = wasLive
                     wait = if (wasLive || adapter?.isEnabled != true) RETRY_MS else minOf(wait * 2, MAX_RETRY_MS)
                     fail(address, e)
+                    // A message that arrived damaged looks the same, so a second one in a row decides. More tries would change nothing.
+                    if (e !is WrongToken) refused.remove(address)
+                    else if (!refused.add(address)) return@launch link(address, Link.NEEDS_TOKEN)
                 } finally {
                     sessions.remove(address)
                 }
@@ -424,7 +474,8 @@ class Hub(private val context: Context) {
         }
     }
 
-    private fun fail(address: String, e: Exception, reason: String = e.message ?: e.toString()) {
+    /** Every [IOException] has a text for the owner. The others come from Android, for example after somebody turns Bluetooth off. */
+    private fun fail(address: String, e: Exception, reason: String = e.message.takeIf { e is IOException } ?: "The connection was lost") {
         log("${nameOf(address)}: ${e.detailed()}")
         update(address) { it.offline(Link.FAILED, reason) }
     }
@@ -688,6 +739,11 @@ class Hub(private val context: Context) {
         val device = prefs.saved().find { it.address == address } ?: return@launch
         if (flash.value?.ended == false) return@launch
         flash.value = Flash(address, "Preparing")
+        // An update of the app ends its process, and that can break the charger. Both first say that they start, and then look for the other one.
+        if (!updates.rest()) {
+            flash.value = Flash(address, "The app updates itself right now. Try again after that.", ended = true, failed = true)
+            return@launch
+        }
         flashing = address
         // The service keeps the process alive when the owner leaves the app. The lock keeps the CPU awake.
         HubService.update(context)
@@ -852,6 +908,7 @@ class Hub(private val context: Context) {
             }
             brick.run(address, token) {
                 sessions[address] = brick
+                refused.remove(address)
                 link(address, Link.LIVE)
             }
         }
@@ -872,6 +929,7 @@ class Hub(private val context: Context) {
                 link(address, Link.SIGNING_IN)
                 val session = MiSession(link, token) { log("$name: $it") }
                 session.login()
+                refused.remove(address)
                 link(address, Link.LIVE)
                 synchronized(automation) { automation.cableConnected(address, rules.value) }
                 for (piid in 1..3) session.read(CukCable.SIID, piid)

@@ -31,6 +31,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawWithContent
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.BlendMode
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.CompositingStrategy
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.style.LineBreak
@@ -56,6 +62,7 @@ import app.chargehub.watts
 fun DevicesScreen(hub: Hub, open: (String) -> Unit) {
     val devices by hub.devices.collectAsState()
     val tick by hub.history.ticks.collectAsState()
+    val update by hub.updates.state.collectAsState()
     var adding by rememberSaveable { mutableStateOf(false) }
     val live = devices.any { it.live }
     val line = remember(tick, devices.size) { totalLine(devices, System.currentTimeMillis(), hub.history::live) }
@@ -69,7 +76,7 @@ fun DevicesScreen(hub: Hub, open: (String) -> Unit) {
         glows = devices.delivered() >= 0.05,
         actions = {
             SymbolButton(R.drawable.ic_add, "Add device", add)
-            Avatar { open("settings") }
+            Avatar(update.release != null) { open("settings") }
         },
         sky = { Rain(devices.delivered() >= 0.05, Modifier.fillMaxWidth().height(360.dp)) },
         header = {
@@ -86,16 +93,30 @@ fun DevicesScreen(hub: Hub, open: (String) -> Unit) {
             MainButton("Add device", onClick = add)
         }
         if (devices.any { it.message == BLUETOOTH_OFF }) BluetoothButton()
-        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) { for (device in devices) key(device.address) { DeviceBlock(device) { open("device:${device.address}") } } }
+        Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            PauseTile(hub)
+            for (device in devices) key(device.address) { DeviceBlock(device) { open("device:${device.address}") } }
+            if (live) RunTile(hub)
+        }
         if (live) Actions(hub, devices, open)
     }
     if (adding) AddDeviceSheet(hub, onClose = { adding = false }, onToken = { open("token:$it") })
 }
 
-/** The owner's assistant opens the settings. */
+/** The owner's assistant opens the settings. She wears a lantern while an [update] waits there. */
 @Composable
-private fun Avatar(onClick: () -> Unit) = IconButton(onClick, shapes = IconButtonDefaults.shapes()) {
-    Image(painterResource(R.drawable.ametsuyu), "Settings", Modifier.size(36.dp).clip(CircleShape))
+private fun Avatar(update: Boolean, onClick: () -> Unit) {
+    val lantern = tint(3).mark
+    // The gap around the lantern is a hole in the picture, so it fits every background. The button would cut everything off that is outside of it.
+    val hang = Modifier.graphicsLayer(compositingStrategy = CompositingStrategy.Offscreen).drawWithContent {
+        drawContent()
+        val at = center + Offset(13.dp.toPx(), -13.dp.toPx())
+        drawCircle(Color.Black, 7.dp.toPx(), at, blendMode = BlendMode.Clear)
+        drawCircle(lantern, 5.dp.toPx(), at)
+    }
+    IconButton(onClick, shapes = IconButtonDefaults.shapes(), modifier = if (update) hang else Modifier) {
+        Image(painterResource(R.drawable.ametsuyu), if (update) "Settings, an update is ready" else "Settings", Modifier.size(36.dp).clip(CircleShape))
+    }
 }
 
 /** The total of all devices, and its line. */
@@ -167,12 +188,12 @@ private fun Actions(hub: Hub, devices: List<DeviceUi>, open: (String) -> Unit) {
     }
 }
 
-/** What the device does, in one short line. Its page shows the rest. */
+/** What the device does, in one short line. Its page shows the rest. Without power, a battery reports a time that means nothing. */
 fun DeviceUi.status(): String = when (link) {
     Link.CONNECTING -> "Connecting"
     Link.SIGNING_IN -> message ?: "Signing in"
     Link.NEEDS_TOKEN -> "Needs its Xiaomi token. Tap to continue."
-    Link.LIVE -> fault ?: "Full".takeIf { charging && battery?.percent == 100 } ?: battery?.minutesLeft?.takeIf { it > 0 }?.let { duration(it * 60) + if (charging) " until full" else " left" }
+    Link.LIVE -> fault ?: "Full".takeIf { charging && battery?.percent == 100 } ?: battery?.minutesLeft?.takeIf { it > 0 && flowing != null }?.let { duration(it * 60) + if (charging) " until full" else " left" }
         ?: when (val used = sockets.count { it.flows }) {
             0 -> if (sockets.isEmpty()) "Connected" else if (sockets.all { it.on == false }) "All ports off" else if (sockets.all { it.idle != null }) "Nothing connected" else "All ports idle"
             else -> "$used of ${sockets.size} ports in use"

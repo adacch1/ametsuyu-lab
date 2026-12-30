@@ -33,6 +33,7 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.toShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -182,6 +183,12 @@ fun TokenScreen(hub: Hub, address: String, onBack: () -> Unit) {
         hub.add(found, token)
         onBack()
     }
+    // The owner has chosen the device already, so the account only has to know it.
+    val chosen = (state as? SignIn.Done)?.devices?.find { it.found.address == address }
+    LaunchedEffect(state) {
+        if (chosen != null) add(chosen.found, chosen.token)
+        (state as? SignIn.Done)?.let { hub.keepTokens(it.devices) }
+    }
     fun byAccount() {
         manual = false
         text = ""
@@ -193,7 +200,7 @@ fun TokenScreen(hub: Hub, address: String, onBack: () -> Unit) {
         is SignIn.Captcha -> "Type the text in the picture"
         is SignIn.Code -> if (s.sms) "Enter the code from the text message" else "Enter the code from the email"
         is SignIn.Browser -> "Confirm the sign-in in your browser"
-        is SignIn.Done -> if (s.devices.isEmpty()) "Your account has no supported device" else "Choose a device to add"
+        is SignIn.Done -> if (chosen != null) "Connecting" else if (s.devices.isEmpty()) "Your account has no supported device" else if (target == null) "Choose a device to add" else "Your account has other devices"
     }
     val main = when (val s = state) {
         is SignIn.Idle, is SignIn.Failed ->
@@ -232,7 +239,7 @@ fun TokenScreen(hub: Hub, address: String, onBack: () -> Unit) {
                 }
                 if (target != null && s is SignIn.Idle) TextButton({ manual = true }, ButtonDefaults.shapes(), Modifier.fillMaxWidth()) { Text("Enter the token by hand") }
             }
-            is SignIn.Working -> Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), Alignment.Center) { LoadingIndicator(Modifier.size(120.dp)) }
+            is SignIn.Working -> Waiting()
             is SignIn.Captcha -> {
                 val image = remember(s) { BitmapFactory.decodeByteArray(s.image, 0, s.image.size)?.asImageBitmap() }
                 // The picture has dark letters, so it needs a white ground in the dark theme, too.
@@ -247,11 +254,21 @@ fun TokenScreen(hub: Hub, address: String, onBack: () -> Unit) {
                 Hint("Xiaomi wants to check that it's you. Finish the check in the browser, and then come back.")
                 if (opened) TextButton({ context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(s.url))) }, ButtonDefaults.shapes(), Modifier.fillMaxWidth()) { Text("Open the browser again") }
             }
-            is SignIn.Done -> if (s.devices.isEmpty()) Hint("Pair the device in Xiaomi Home with this account, and then sign in again. If it is paired already, open Settings > Connection log to see what Xiaomi sent.") else Rows {
-                s.devices.forEachIndexed { i, d ->
-                    InfoRow(d.found.model!!.title, i, s.devices.size, d.found.address, leading = { ProductPhoto(d.found.model, Modifier.size(56.dp)) }) { add(d.found, d.token) }
+            is SignIn.Done -> when {
+                chosen != null -> Waiting()
+                s.devices.isEmpty() -> Hint("Pair the device in Xiaomi Home with this account, and then sign in again. If it is paired already, open Settings > Connection log to see what Xiaomi sent.")
+                else -> {
+                    if (target != null) Hint("This account doesn't have the device that you chose. Pair it in Xiaomi Home with this account, or add another device.")
+                    Rows {
+                        s.devices.forEachIndexed { i, d ->
+                            InfoRow(d.found.model!!.title, i, s.devices.size, d.found.address, leading = { ProductPhoto(d.found.model, Modifier.size(56.dp)) }) { add(d.found, d.token) }
+                        }
+                    }
                 }
             }
         }
     }
 }
+
+@Composable
+private fun Waiting() = Box(Modifier.fillMaxWidth().padding(vertical = 40.dp), Alignment.Center) { LoadingIndicator(Modifier.size(120.dp)) }

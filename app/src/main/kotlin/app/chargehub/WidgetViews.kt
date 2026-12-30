@@ -673,8 +673,7 @@ val DeviceUi.detail get() = when {
     !live -> note
     fault != null -> fault
     else -> ports.filter { battery == null && it.flows && it.label != INPUT }.joinToString { "${it.label}\u00A0${calmWatts(it.watts)}" }.glued().ifEmpty {
-        // Without power, a battery reports a time that means nothing.
-        flowing?.let { "${status()}, $it".glued() } ?: copy(battery = battery?.copy(minutesLeft = null)).status()
+        listOfNotNull(status(), flowing).joinToString().glued()
     }
 }
 

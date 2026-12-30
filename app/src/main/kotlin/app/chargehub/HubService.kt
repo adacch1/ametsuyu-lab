@@ -1,6 +1,7 @@
 package app.chargehub
 
 import android.Manifest
+import android.app.ApplicationExitInfo
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -29,15 +30,59 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
+import java.time.Instant
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 import java.util.Locale
+
+/** The ID of the notification after an update. */
+const val UPDATED = 2
 
 /** Brings the service back after a restart of the phone and after an update of the app. */
 class RestartReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         // The hub connects to every device as soon as it exists, so look at the settings without it.
         val settings = Settings.load(context.hubPrefs)
+        // An update closes the app, so a tap has to lead back to it.
+        if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updates.finish(context)?.let { version ->
+            val notifications = context.getSystemService(NotificationManager::class.java)
+            notifications.createNotificationChannel(NotificationChannel("updates", "Updates", NotificationManager.IMPORTANCE_DEFAULT))
+            val color = colorsOf(context, context.resources.configuration.isNightModeActive, settings.wallpaper).primary.toArgb()
+            notifications.notify(UPDATED, Notification.Builder(context, "updates").setSmallIcon(R.drawable.ic_flask).setColor(color).setContentTitle("Version $version is installed")
+                .setContentText("Tap to see what's new.").setContentIntent(HubService.open(context)).setAutoCancel(true).build())
+        }
         if (settings.background || settings.lanView) HubService.update(context)
     }
+}
+
+/** The time without the app, after Android ended it. */
+data class Pause(val from: Long, val to: Long) {
+    val length get() = to - from
+}
+
+/** What Android does to free memory or to save power. A forced stop, an update, and a crash are missing. */
+private val ENDED_BY_ANDROID = setOf(
+    ApplicationExitInfo.REASON_LOW_MEMORY, ApplicationExitInfo.REASON_SIGNALED, ApplicationExitInfo.REASON_OTHER, ApplicationExitInfo.REASON_FREEZER,
+    ApplicationExitInfo.REASON_EXCESSIVE_RESOURCE_USAGE, ApplicationExitInfo.REASON_DEPENDENCY_DIED,
+)
+
+/**
+ * The pause until [now], or null if nobody missed the app. The service ran since [started], or since zero if it should not run.
+ * Android keeps the time and the reason of each end for days, so some of the [ends] belong to earlier runs.
+ */
+fun pauseOf(ends: List<Pair<Long, Int>>, started: Long, now: Long): Pause? {
+    // The first end after the start stopped the service. A widget can start the app for a moment without it.
+    val (ended, reason) = ends.filter { it.first >= started }.minByOrNull { it.first } ?: return null
+    return if (started > 0 && reason in ENDED_BY_ANDROID && now - ended >= 5 * 60_000) Pause(ended, now) else null
+}
+
+/** Such as "from 10:42 to 12:15", or "from 31 December, 22:10 to today, 06:30". */
+fun Pause.text(now: ZonedDateTime): String {
+    val (start, end) = listOf(from, to).map { Instant.ofEpochMilli(it).atZone(now.zone) }
+    val sameDay = start.toLocalDate() == end.toLocalDate()
+    fun ZonedDateTime.day() = if (toLocalDate() == now.toLocalDate()) (if (sameDay) "" else "today, ") else format(DateTimeFormatter.ofPattern("d MMMM, ", Locale.ENGLISH))
+    fun ZonedDateTime.time() = clock(hour * 60 + minute)
+    return "from ${start.day()}${start.time()} to ${if (sameDay) "" else end.day()}${end.time()}"
 }
 
 /** Keeps the connections, the automation, and the alerts running while the app is closed. */
@@ -51,7 +96,6 @@ class HubService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        running = true
         notifications.createNotificationChannel(
             NotificationChannel(STATUS, "Live readings", NotificationManager.IMPORTANCE_LOW).apply { setShowBadge(false) },
         )
@@ -65,6 +109,8 @@ class HubService : Service() {
             stopSelf()
             return
         }
+        running = true
+        hub.serviceRuns(true)
         scope.launch {
             val power = getSystemService(PowerManager::class.java)
             combine(hub.devices, hub.flash) { _, _ -> }.conflate().collect {
@@ -122,6 +168,8 @@ class HubService : Service() {
     }
 
     override fun onDestroy() {
+        // Android refused the start, so the pause goes on.
+        if (running) hub.serviceRuns(false)
         running = false
         scope.cancel()
         voice?.shutdown()

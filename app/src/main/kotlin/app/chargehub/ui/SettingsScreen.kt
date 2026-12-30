@@ -16,6 +16,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -23,6 +24,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -61,12 +63,13 @@ import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import app.chargehub.BuildConfig
 import app.chargehub.Hub
 import app.chargehub.HubService
 import app.chargehub.LanView
 import app.chargehub.Model
 import app.chargehub.R
+import app.chargehub.hasPhotos
+import app.chargehub.hubPrefs
 
 @Composable
 fun SettingsScreen(hub: Hub, onBack: () -> Unit, open: (String) -> Unit) {
@@ -74,85 +77,80 @@ fun SettingsScreen(hub: Hub, onBack: () -> Unit, open: (String) -> Unit) {
     val settings by hub.settings.collectAsState()
     var clearing by remember { mutableStateOf(false) }
     var pricing by remember { mutableStateOf(false) }
-    Screen("Settings", onBack = onBack) {
-        section("Theme")
-        item {
-            Looks {
-                listOf("System", "Light", "Dark").forEachIndexed { i, name ->
-                    LookTile(name, settings.theme == i, { hub.change { it.copy(theme = i) } }) { for (theme in if (i == 0) listOf(1, 2) else listOf(i)) ChargeHubTheme(theme) { TinyPage() } }
-                }
+    val update by hub.updates.state.collectAsState()
+    GlowPage("Settings", "Settings", glows = true, onBack = onBack, sky = { Rain(update.step != null, Modifier.fillMaxWidth().height(360.dp)) }, header = { VersionHeader(update) }) {
+        UpdateBlock(hub, update)
+
+        SectionTitle("Theme")
+        Looks {
+            listOf("System", "Light", "Dark").forEachIndexed { i, name ->
+                LookTile(name, settings.theme == i, { hub.change { it.copy(theme = i) } }) { for (theme in if (i == 0) listOf(1, 2) else listOf(i)) ChargeHubTheme(theme) { TinyPage() } }
             }
         }
-        section("Colors")
-        item {
-            Looks {
-                for (wallpaper in listOf(false, true)) LookTile(if (wallpaper) "Wallpaper" else "Ametsuyu", settings.wallpaper == wallpaper, { hub.change { it.copy(wallpaper = wallpaper) } }) {
-                    ChargeHubTheme(settings.theme, wallpaper = wallpaper) { Palette(wallpaper) }
-                }
+        SectionTitle("Colors")
+        Looks {
+            for (wallpaper in listOf(false, true)) LookTile(if (wallpaper) "Wallpaper" else "Ametsuyu", settings.wallpaper == wallpaper, { hub.change { it.copy(wallpaper = wallpaper) } }) {
+                ChargeHubTheme(settings.theme, wallpaper = wallpaper) { Palette(wallpaper) }
             }
         }
-        if (BuildConfig.PHOTOS) {
-            section("Product pictures")
-            item {
-                Looks {
-                    for (photos in listOf(true, false)) LookTile(if (photos) "Photos" else "Drawings", settings.photos == photos, { hub.change { it.copy(photos = photos) } }) {
-                        Row(Modifier.fillMaxSize().background(Glow.track).padding(12.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
-                            for (model in listOf(Model.CHARGER_160, Model.BANK_26K)) ProductPhoto(model, Modifier.fillMaxHeight().width(48.dp), art = model.art(photos))
-                        }
+        if (context.hubPrefs.hasPhotos) {
+            SectionTitle("Product pictures")
+            Looks {
+                for (photos in listOf(true, false)) LookTile(if (photos) "Photos" else "Drawings", settings.photos == photos, { hub.change { it.copy(photos = photos) } }) {
+                    Row(Modifier.fillMaxSize().background(Glow.track).padding(12.dp), Arrangement.spacedBy(12.dp, Alignment.CenterHorizontally)) {
+                        for (model in listOf(Model.CHARGER_160, Model.BANK_26K)) ProductPhoto(model, Modifier.fillMaxHeight().width(48.dp), art = model.art(photos))
                     }
                 }
             }
         }
 
-        section("Background")
-        item {
+        SectionTitle("Background")
+        Rows {
             ToggleRow(
-                "Stay connected in the background", settings.background, 0, 4,
+                "Stay connected in the background", settings.background, 0, 5,
                 "Keeps the history, the alerts, and the automation running after you leave the app.",
             ) { on ->
                 hub.change { it.copy(background = on) }
                 HubService.update(context)
             }
-        }
-        item { ToggleRow("Alerts", settings.alerts, 1, 4, "Notifies you when a charge ends, a battery reaches its limit, or a device gets hot.") { on -> hub.change { it.copy(alerts = on) } } }
-        item { ToggleRow("Warn about lost connections", settings.dropAlert, 2, 4, "Notifies you when a connected device disappears.", enabled = settings.alerts) { on -> hub.change { it.copy(dropAlert = on) } } }
-        item { ToggleRow("Read alerts aloud", settings.voice, 3, 4, enabled = settings.alerts) { on -> hub.change { it.copy(voice = on) } } }
-
-        section("Energy cost")
-        item {
-            val price = if (settings.price > 0) "${settings.price.plain()} ${settings.currency}".trim() else "Not set"
-            InfoRow("Price of 1 kWh", 0, 1, "The history shows the cost of your energy.", price) { pricing = true }
+            RunRow(1, 5, settings.background)
+            ToggleRow("Alerts", settings.alerts, 2, 5, "Notifies you when a charge ends, a battery reaches its limit, or a device gets hot.") { on -> hub.change { it.copy(alerts = on) } }
+            ToggleRow("Warn about lost connections", settings.dropAlert, 3, 5, "Notifies you when a connected device disappears.", enabled = settings.alerts) { on -> hub.change { it.copy(dropAlert = on) } }
+            ToggleRow("Read alerts aloud", settings.voice, 4, 5, enabled = settings.alerts) { on -> hub.change { it.copy(voice = on) } }
         }
 
-        section("Other screens")
-        item {
-            ToggleRow(
-                "Show the readings on your network", settings.lanView, 0, 1,
-                if (settings.lanView) {
-                    "Open ${LanView.address(context) ?: "the address of this phone"} in a browser. Everyone on this network can read the values. Nobody can change them there."
-                } else {
-                    "Lets a browser on the same Wi-Fi network read the values. The page has no password, so use it only on a network that you trust."
-                },
-            ) { on ->
-                hub.change { it.copy(lanView = on) }
-                HubService.update(context)
-            }
+        SectionTitle("Energy cost")
+        val price = if (settings.price > 0) "${settings.price.plain()} ${settings.currency}".trim() else "Not set"
+        InfoRow("Price of 1 kWh", 0, 1, "The history shows the cost of your energy.", price) { pricing = true }
+
+        SectionTitle("Other screens")
+        ToggleRow(
+            "Show the readings on your network", settings.lanView, 0, 1,
+            if (settings.lanView) {
+                "Open ${LanView.address(context) ?: "the address of this phone"} in a browser. Everyone on this network can read the values. Nobody can change them there."
+            } else {
+                "Lets a browser on the same Wi-Fi network read the values. The page has no password, so use it only on a network that you trust."
+            },
+        ) { on ->
+            hub.change { it.copy(lanView = on) }
+            HubService.update(context)
         }
 
-        section("Data")
-        item { InfoRow("Connection log", 0, 2, "Holds the raw messages that a bug fix needs.", icon = R.drawable.ic_bug_report) { open("log") } }
-        item { InfoRow("Delete the energy history", 1, 2, icon = R.drawable.ic_delete) { clearing = true } }
-
-        section("About")
-        item { InfoRow("Ametsuyu Lab", 0, 2, value = context.packageManager.getPackageInfo(context.packageName, 0).versionName) }
-        item { InfoRow("Licenses", 1, 2, "The projects, the libraries, and the font in this app.") { open("licenses") } }
-        item {
-            Note(
-                "The Anker protocol follows ankered, SolixBLE, Charker, and anker-solix-api. The CUKTECH cable follows esphome-cuktech-ble, and the CUKTECH charger uses " +
-                    "cuktech-app by Akhil Narang. The icons are Material Symbols by Google." + if (BuildConfig.PHOTOS) " The product photos belong to Anker and CUKTECH." else "",
-                Modifier.padding(16.dp),
-            )
+        SectionTitle("Data")
+        Rows {
+            InfoRow("Connection log", 0, 2, "Holds the raw messages that a bug fix needs.", icon = R.drawable.ic_bug_report) { open("log") }
+            InfoRow("Delete the energy history", 1, 2, icon = R.drawable.ic_delete) { clearing = true }
         }
+
+        SectionTitle("About")
+        HardwareTile()
+        AboutLinks(hub, open)
+        ToggleRow("Look for updates", settings.updates, 0, 1, "Asks GitHub once a day for a new version. GitHub sees the address of your connection, and nothing about you or your devices.") { on -> hub.change { it.copy(updates = on) } }
+        Note(
+            "The Anker protocol follows ankered, SolixBLE, Charker, and anker-solix-api. The CUKTECH cable follows esphome-cuktech-ble, and the CUKTECH charger uses " +
+                "cuktech-app by Akhil Narang. The icons are Material Symbols by Google." + if (context.hubPrefs.hasPhotos) " The product photos belong to Anker and CUKTECH." else "",
+            Modifier.padding(horizontal = 16.dp, vertical = 8.dp),
+        )
     }
     if (pricing) PriceSheet(settings.price, settings.currency, { pricing = false }) { price, currency -> hub.change { it.copy(price = price, currency = currency) } }
     if (clearing) {
@@ -203,7 +201,8 @@ private fun RowScope.TinyPage() =
 private fun RowScope.Palette(wallpaper: Boolean) = Row(Modifier.fillMaxSize().background(Glow.track).padding(8.dp), Arrangement.spacedBy(4.dp, Alignment.CenterHorizontally), Alignment.CenterVertically) {
     if (wallpaper) Badge(R.drawable.ic_smartphone_fill) else Image(painterResource(R.drawable.ametsuyu), null, Modifier.size(48.dp).clip(CircleShape))
     Spacer(Modifier.width(2.dp))
-    for (liquid in 0..3) Box(Modifier.size(18.dp).background(tint(liquid).mark, CircleShape))
+    // The dots shrink on a narrow phone.
+    for (liquid in 0..3) Box(Modifier.weight(1f, fill = false).widthIn(max = 18.dp).aspectRatio(1f).background(tint(liquid).mark, CircleShape))
 }
 
 private fun Float.plain() = toString().removeSuffix(".0")
@@ -248,7 +247,7 @@ fun LogScreen(hub: Hub, onBack: () -> Unit) {
             })
         },
     ) {
-        item { Hint(if (lines.isEmpty()) "The log is empty. It fills when a device connects." else "The log never holds a token.") }
+        item { Hint(if (lines.isEmpty()) "The log is empty. It fills when a device connects." else "The log holds the names and the serial numbers of your devices, and never a token.") }
         items(lines.asReversed()) { line ->
             Row(Modifier.padding(horizontal = 4.dp, vertical = 6.dp), Arrangement.spacedBy(12.dp)) {
                 Text(line.substringBefore(' '), color = MaterialTheme.colorScheme.onSurfaceVariant, style = MaterialTheme.typography.bodyMedium.tabular)

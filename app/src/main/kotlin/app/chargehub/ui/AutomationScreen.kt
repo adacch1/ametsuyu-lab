@@ -188,7 +188,13 @@ private fun NightTile(night: Night, onChange: (Night) -> Unit) {
             Switch(night.enabled, null, colors = switchColors())
         }
         val (from, to) = time(night.from) to time(night.to)
-        Pair({ TimePart("Starts", from, to, night.enabled, ink, it) { picking = 1 } }, { TimePart("Ends", to, from, night.enabled, ink, it) { picking = 2 } })
+        val times: @Composable (Modifier) -> Unit = {
+            TimePart("Starts", from, to, night.enabled, ink, it) { picking = 1 }
+            TimePart("Ends", to, from, night.enabled, ink, it) { picking = 2 }
+        }
+        // Not a Pair, because that asks for the heights before the layout. A text that shrinks to fit then answers with its old size
+        // after the owner turns the phone.
+        if (largeText) Column { times(Modifier.fillMaxWidth()) } else Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) { times(Modifier.weight(1f)) }
     }
     if (picking > 0) TimeDialog(if (picking == 1) night.from else night.to, { picking = 0 }) { onChange(if (picking == 1) night.copy(from = it) else night.copy(to = it)) }
 }

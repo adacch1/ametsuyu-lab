@@ -92,9 +92,11 @@ import androidx.compose.ui.unit.Density
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import app.chargehub.BuildConfig
 import app.chargehub.Hub
 import app.chargehub.HubService
 import app.chargehub.R
+import app.chargehub.Updates
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
 
@@ -137,6 +139,8 @@ fun App(hub: Hub, asked: String?, onOpened: () -> Unit) {
         }
         onOpened()
     }
+    var news by rememberSaveable { mutableStateOf(Updates.news(context)) }
+    news?.let { NewsSheet(BuildConfig.VERSION_NAME, it, "Close", { news = null }) }
     val place = tab to stack.toList()
     val moving = remember { SeekableTransitionState(place) }
     val transition = rememberTransition(moving, "screen")
@@ -204,7 +208,9 @@ fun App(hub: Hub, asked: String?, onOpened: () -> Unit) {
                         // Keeps the scroll position of a list while a screen on top of it is open.
                         holder.SaveableStateProvider(key) {
                             CompositionLocalProvider(LocalFlight provides Flight(this@SharedTransitionLayout, this@AnimatedContent), LocalSnackbar provides snackbar, LocalFoot provides room.calculateBottomPadding()) {
-                                Destination(hub, t, screens.lastOrNull(), back, open)
+                                // A page still takes taps while it leaves. The second one must not close or open another page.
+                                val stays = { tab == t && stack == screens }
+                                Destination(hub, t, screens.lastOrNull(), { if (stays()) back() }, { if (stays()) open(it) })
                             }
                         }
                     }

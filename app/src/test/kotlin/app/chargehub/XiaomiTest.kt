@@ -74,5 +74,10 @@ class XiaomiTest {
         assertTrue(find(mapOf("cn" to LAMP)).isEmpty())
         val error = assertThrows(CloudException::class.java) { find(mapOf("cn" to LAMP), broken = setOf("sg", "de")) }
         assertEquals("Xiaomi sent no device list for sg, de. Try again later.", error.message)
+        // The account has another supported device, but the chosen one can be in the region without an answer.
+        val other = cable(mac = "AA:BB:CC:DD:EE:01")
+        assertThrows(CloudException::class.java) { find(mapOf("cn" to other), broken = setOf("sg")) }
+        assertEquals(1, find(mapOf("cn" to other)).size)
+        assertEquals(1, find(mapOf("cn" to other), wanted = null, broken = setOf("sg")).size)
     }
 }

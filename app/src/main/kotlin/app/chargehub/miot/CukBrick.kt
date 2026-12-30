@@ -153,7 +153,7 @@ class CukBrick(context: Context, private val log: (String) -> Unit) : DeviceSess
         override fun onVendorStatus(reading: VendorStatus.Reading) = Unit
 
         override fun onFatal(stage: String, message: String) {
-            ended.completeExceptionally(IOException(message.replaceFirstChar { it.uppercase() }))
+            ended.completeExceptionally(if (message.startsWith("device HMAC mismatch")) WrongToken() else IOException(message.replaceFirstChar { it.uppercase() }))
         }
     }
 

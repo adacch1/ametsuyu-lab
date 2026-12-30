@@ -19,6 +19,7 @@ import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -32,6 +33,8 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.text.modifiers.TextAutoSizeLayoutScope
+import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.ExperimentalMaterial3ExpressiveApi
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -61,6 +64,7 @@ import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.AnnotatedString
@@ -69,6 +73,8 @@ import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.rememberTextMeasurer
+import androidx.compose.ui.text.style.LineBreak
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.Constraints
@@ -112,7 +118,7 @@ fun glide(value: Double): Double = animateFloatAsState(value.toFloat(), Material
 fun Reading(text: String, size: TextUnit, modifier: Modifier = Modifier, color: Color = Glow.ink, fit: Boolean = false, light: Boolean = false, beside: String? = null) {
     val style = numeral(size, light)
     val autoSize = when {
-        beside != null -> OneSize(size, rememberTextMeasurer().measure(reading(beside, size), style, softWrap = false).size.width)
+        beside != null -> rememberTextMeasurer().run { Fitting(size, listOf(text, beside).maxOf { measure(reading(it, size), style, softWrap = false).size.width }) }
         fit -> TextAutoSize.StepBased(16.sp, size, 1.sp)
         else -> null
     }
@@ -129,12 +135,10 @@ private fun reading(text: String, size: TextUnit) = buildAnnotatedString {
     }
 }
 
-/** The largest size that has room for a text and for the one next to it, which is [other] pixels wide at the [largest] size. */
-private data class OneSize(val largest: TextUnit, val other: Int) : TextAutoSize {
-    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit {
-        val width = maxOf(other, performLayout(Constraints(), text, largest).size.width)
-        return floor((largest.toPx() * minOf(1f, constraints.maxWidth / width.toFloat())).toSp().value).coerceAtLeast(16f).sp
-    }
+/** The largest size, up to [largest], at which something has room that is [width] pixels wide at the largest size. */
+data class Fitting(val largest: TextUnit, val width: Int) : TextAutoSize {
+    override fun TextAutoSizeLayoutScope.getFontSize(constraints: Constraints, text: AnnotatedString): TextUnit =
+        if (width <= constraints.maxWidth) largest else floor((largest.toPx() * constraints.maxWidth / width).toSp().value).coerceAtLeast(16f).sp
 }
 
 /** Fills the background from the start, up to [part] of the width. */
@@ -360,4 +364,26 @@ fun QuietTile(
         }
         end?.invoke()
     }
+}
+
+/** Something that the owner should know now, and the buttons or the progress for it in the [content]. */
+@Composable
+fun NoticeTile(title: String, text: String, @DrawableRes icon: Int, content: @Composable ColumnScope.() -> Unit) =
+    Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(TILE)).background(Glow.fill).padding(20.dp), Arrangement.spacedBy(16.dp)) {
+        Row(Modifier.fillMaxWidth(), Arrangement.spacedBy(16.dp), Alignment.CenterVertically) {
+            Column(Modifier.weight(1f), Arrangement.spacedBy(2.dp)) {
+                Text(title, Modifier.semantics { heading() }, Glow.ink, style = MaterialTheme.typography.titleLarge)
+                Text(text.glued(), color = Glow.ink, style = MaterialTheme.typography.bodyMedium.copy(lineBreak = LineBreak.Heading))
+            }
+            Badge(icon, Glow.pill.first, Glow.pill.second, 56.dp)
+        }
+        content()
+    }
+
+/** A button in a [NoticeTile]. The [strong] one does what the tile is about. */
+@Composable
+fun TileButton(text: String, modifier: Modifier = Modifier, strong: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    // The mark alone is too pale for a white text on it.
+    val colors = if (strong) ButtonDefaults.buttonColors(Glow.ink, Glow.fill, Glow.track, Glow.ink.copy(alpha = 0.5f)) else ButtonDefaults.buttonColors(Glow.track, Glow.ink)
+    Button(onClick, ButtonDefaults.shapes(), modifier.heightIn(min = 48.dp), enabled, colors) { Text(text, textAlign = TextAlign.Center) }
 }

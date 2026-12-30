@@ -107,8 +107,8 @@ class XiaomiAccount(
         }.distinctBy { it.found.address }
         val silent = answers.filter { it.second.isFailure }
         if (silent.size == answers.size) throw silent.first().second.exceptionOrNull()!!
-        // The device can be in a region that did not answer, so the app must not say that the account has none.
-        if (devices.isEmpty() && silent.isNotEmpty()) throw CloudException("Xiaomi sent no device list for ${silent.joinToString { it.first }}. Try again later.")
+        // The device can be in a region that did not answer, so the app must not say that the account doesn't have it.
+        if (silent.isNotEmpty() && devices.none { wanted == null || it.found.address == wanted.address }) throw CloudException("Xiaomi sent no device list for ${silent.joinToString { it.first }}. Try again later.")
         devices
     }
 

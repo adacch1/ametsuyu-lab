@@ -73,6 +73,9 @@ class ScreensLogicTest {
         assertEquals("1 h 35 min until full".glued(), bank.status())
         assertEquals("1 h 35 min left".glued(), bank.copy(battery = Battery(67, minutesLeft = 95, inWatts = 0.0)).status())
         assertEquals("Full", bank.copy(battery = Battery(100, minutesLeft = 95, inWatts = 20.0)).status())
+        // Without power, a battery reports a time that means nothing.
+        val idle = bank.copy(ports = listOf(Port("C1", 0.0, 0.0, 0.0)), battery = Battery(64, minutesLeft = 5985, inWatts = 0.0))
+        assertEquals("Nothing connected", idle.status())
         // A power bank can charge and deliver at the same time, and the total counts what it delivers.
         assertEquals("66.0 W in, 60.0 W out", bank.flowing)
         assertEquals("60.0 W out", bank.copy(battery = Battery(67, inWatts = 0.0)).flowing)

@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0
+
+- The app updates itself. It asks GitHub once a day for a new version, and installs it after you tap **Update**.
+- **Settings** starts with the version of the app. At the end, you see which devices the app met for real, and you find the source code and the privacy policy.
+- If Android closes the app, the **Devices** tab shows how long your automation and your alerts paused. In the settings, **Battery use** helps you to prevent it.
+- A CUKTECH device connects right after you sign in to Xiaomi. Your other supported devices then need no sign-in.
+- After you pair a CUKTECH device again, the app asks for its token. Before, it tried the old one forever.
+- An Anker device connects sooner after an update, and after you tap **Reconnect**.
+- A power bank without a load shows no remaining time. On **Automation**, the times stay readable after you turn the phone. A double tap on the back arrow closes only one page.
+
+Many functions ran only against simulated devices. Before you use the app, read [Supported devices](https://github.com/adacch1/ametsuyu-lab/blob/v1.1.0/README.md#supported-devices) and [Before you change a device](https://github.com/adacch1/ametsuyu-lab/blob/v1.1.0/README.md#before-you-change-a-device).
+
 ## 1.0.0
 
 The first public version of Ametsuyu Lab.

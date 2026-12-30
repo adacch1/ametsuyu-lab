@@ -5,8 +5,8 @@ plugins {
     id("org.jetbrains.kotlin.plugin.compose")
 }
 
-// Photos of the products belong to Anker and CUKTECH, so this repository has none, and the app draws the products. If photos.dir
-// in local.properties names a resource folder with photos, the app contains them and offers both.
+// Photos of the products belong to Anker and CUKTECH, so this repository has none, and the app draws the products. If photos.dir in
+// local.properties names a folder with "photos/bank.webp" and the others, the app brings them along, keeps them, and offers both.
 val photos = rootProject.file("local.properties").takeIf { it.exists() }
     ?.let { file -> Properties().apply { file.reader().use(::load) }.getProperty("photos.dir") }?.let(rootProject::file)
 
@@ -25,12 +25,13 @@ android {
         // deprecated overloads if an older phone has to run the app.
         minSdk = 33
         targetSdk = 36
-        versionCode = 11
-        versionName = "1.0.0"
-        buildConfigField("boolean", "PHOTOS", "${photos != null}")
-        if (photos == null) for (product in listOf("charger", "bank", "brick", "cable")) resValue("drawable", "photo_$product", "@null")
+        versionCode = 12
+        versionName = "1.1.0"
+        // The first section of the changelog, without its title. The release on GitHub has the same text.
+        val news = rootProject.file("CHANGELOG.md").readText().split("\n## ")[1].substringAfter('\n').trim()
+        buildConfigField("String", "NEWS", groovy.json.JsonOutput.toJson(news))
     }
-    if (photos != null) sourceSets.named("main") { res.srcDir(photos) }
+    if (photos != null) sourceSets.named("main") { assets.directories.add(photos.path) }
     buildTypes {
         release {
             // Compose runs much smoother without the debug mode. The debug key of the computer signs the APK, so everybody can build and
@@ -50,7 +51,6 @@ android {
     buildFeatures {
         compose = true
         buildConfig = true
-        resValues = true
     }
 }
 
